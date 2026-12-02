@@ -1,0 +1,7 @@
+node_modules
+dist
+.next
+.env
+legacy/*.sql
+uploads/*/*
+!uploads/*/.gitkeep
