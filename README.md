@@ -44,7 +44,7 @@ docker compose --profile import stop mysql-legacy
 ```
 Imported: roles, users (old passwords work), units (+ Piece & Metre), categories, brands, customers, suppliers, products, stock,
 sales, purchases, payments, shop name. Dropped on purpose: taxes, customer groups, warehouses, billers.
-The old products have no photos linked (they all use the old placeholder), so add photos from the product form.
+The old products have no photos linked (they all use the old placeholder)
 
 ## 3. What is in this version
 | Area | Details |
