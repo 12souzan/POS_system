@@ -1,7 +1,7 @@
 node_modules
-dist
 .next
 .env
-legacy/*.sql
+.env.local
 uploads/*/*
 !uploads/*/.gitkeep
+db/pos-data.sql
