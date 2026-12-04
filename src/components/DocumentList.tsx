@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { downloadCsv } from '@/lib/csv';
 import IconBtn from './IconBtn';
 import ImportModal from './ImportModal';
+import ResponsiveTable from './ResponsiveTable';
 import { Icon } from './icons';
 import { Badge, ErrorText, Field, Modal, Pager } from './ui';
 
@@ -78,20 +79,20 @@ export default function DocumentList({ kind, dueOnly = false }: { kind: 'sales' 
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">{title}</h1>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <input className="input order-first w-full sm:order-4 sm:!w-56" type="search" placeholder={isSale ? 'Search invoice or customer…' : 'Search reference or supplier…'} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
           {isSale && (
             <>
-              <label className="flex items-center gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-700">
+              <label className="flex items-center gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-700 sm:order-1">
                 <input type="checkbox" checked={unpaidOnly} onChange={(e) => { setUnpaidOnly(e.target.checked); setPage(1); }} /> Unpaid only
               </label>
-              <button className="btn-ghost" onClick={exportInvoices}><Icon name="download" className="h-4 w-4" /> Export invoices</button>
-              <button className="btn-ghost" onClick={exportLines}><Icon name="download" className="h-4 w-4" /> Export lines</button>
-              {can('sales-add') && <button className="btn-ghost" onClick={() => setImporting(true)}><Icon name="upload" className="h-4 w-4" /> Import</button>}
+              <button className="btn-ghost sm:order-2" onClick={exportInvoices}><Icon name="download" className="h-4 w-4" /> Export invoices</button>
+              <button className="btn-ghost sm:order-2" onClick={exportLines}><Icon name="download" className="h-4 w-4" /> Export lines</button>
+              {can('sales-add') && <button className="btn-ghost sm:order-3" onClick={() => setImporting(true)}><Icon name="upload" className="h-4 w-4" /> Import</button>}
             </>
           )}
-          <input className="input !w-56" placeholder={isSale ? 'Search invoice or customer…' : 'Search reference or supplier…'} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
           {can(`${kind}-add`) && (
-            <Link href={isSale ? '/pos' : '/purchases/new'} className="btn-primary"><Icon name="plus" className="h-4 w-4" /> {isSale ? 'New sale (POS)' : 'New purchase'}</Link>
+            <Link href={isSale ? '/pos' : '/purchases/new'} className="btn-primary max-sm:order-first max-sm:w-full max-sm:!py-2.5 sm:order-5"><Icon name="plus" className="h-4 w-4" /> {isSale ? 'New sale (POS)' : 'New purchase'}</Link>
           )}
         </div>
       </div>
@@ -112,43 +113,40 @@ export default function DocumentList({ kind, dueOnly = false }: { kind: 'sales' 
       )}
 
       <ErrorText msg={error} />
-      <div className="card overflow-x-auto">
-        <table className="w-full">
-          <thead className="border-b border-slate-200 bg-slate-50">
-            <tr>{['Date', 'Invoice', isSale ? 'Customer' : 'Supplier', 'Total', 'Paid', 'Due', 'Status', 'Payment', ''].map((h) => <th key={h} className="th">{h}</th>)}</tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => {
-              const unpaid = isUnpaid(r);
-              const returned = statusOf(r) === 'returned';
-              return (
-                <tr key={r.id} className={`border-b border-slate-100 ${returned ? 'bg-slate-50 text-slate-400' : unpaid ? 'bg-orange-50 hover:bg-orange-100' : 'hover:bg-slate-50'}`}>
-                  <td className={`td border-l-4 ${unpaid ? 'border-orange-400' : 'border-transparent'}`}>{fdate(r.createdAt)}</td>
-                  <td className="td font-medium">{r.referenceNo}</td>
-                  <td className="td">{(isSale ? r.customer : r.supplier)?.name ?? '—'}</td>
-                  <td className="td">{money(r.grandTotal)}</td>
-                  <td className="td">{money(r.paidAmount)}</td>
-                  <td className={`td ${unpaid ? 'font-semibold text-orange-700' : ''}`}>{returned ? '—' : money(r.grandTotal - r.paidAmount)}</td>
-                  <td className="td"><Badge value={statusOf(r)} /></td>
-                  <td className="td">{returned ? '' : <Badge value={r.paymentStatus} />}</td>
-                  <td className="td">
-                    <div className="flex justify-end gap-0.5">
-                      <IconBtn icon="eye" label="Open (payments, details)" tone="brand" href={`/${kind}/${r.id}`} />
-                      <IconBtn icon="printer" label="Invoice" href={`/${kind}/${r.id}/invoice`} />
-                      {can(`${kind}-add`) && unpaid && <IconBtn icon="cash" label="Add payment" tone="orange" onClick={() => addPayment(r)} />}
-                      {!isSale && ['ordered', 'pending'].includes(r.status) && can('purchases-edit') && <IconBtn icon="check" label="Mark as received" tone="green" onClick={() => receive(r)} />}
-                      {can(`${kind}-edit`) && !returned && statusOf(r) !== 'draft' && <IconBtn icon="undo" label={isSale ? 'Customer return / cancel' : 'Cancel / return purchase'} onClick={() => giveBack(r)} />}
-                      {can(`${kind}-delete`) && <IconBtn icon="trash" label="Delete" tone="red" onClick={() => remove(r)} />}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-            {!rows.length && <tr><td className="td py-10 text-center text-slate-400" colSpan={99}>No records</td></tr>}
-          </tbody>
-        </table>
-        {!dueOnly && <Pager page={page} total={total} limit={LIMIT} onChange={setPage} />}
-      </div>
+      <ResponsiveTable
+        rows={rows}
+        rowKey={(r) => r.id}
+        tableClassName="w-full"
+        bodyClassName=""
+        rowClassName={(r) => `border-b border-slate-100 ${statusOf(r) === 'returned' ? 'bg-slate-50 text-slate-400' : isUnpaid(r) ? 'bg-orange-50 hover:bg-orange-100' : 'hover:bg-slate-50'}`}
+        cardClassName={(r) => (statusOf(r) === 'returned' ? 'bg-slate-50 text-slate-400' : isUnpaid(r) ? 'border-l-4 !border-l-orange-400 bg-orange-50' : '')}
+        columns={[
+          { key: 'date', header: 'Date', card: 'subtitle', cell: (r) => fdate(r.createdAt),
+            cellClassName: (r) => `border-l-4 ${isUnpaid(r) ? 'border-orange-400' : 'border-transparent'}` },
+          { key: 'ref', header: 'Invoice', card: 'title', className: 'font-medium', cell: (r) => r.referenceNo },
+          { key: 'who', header: isSale ? 'Customer' : 'Supplier', card: 'full', cell: (r) => (isSale ? r.customer : r.supplier)?.name ?? '—' },
+          { key: 'total', header: 'Total', cell: (r) => money(r.grandTotal) },
+          { key: 'paid', header: 'Paid', cell: (r) => money(r.paidAmount) },
+          { key: 'due', header: 'Due', cell: (r) => <span className={isUnpaid(r) ? 'font-semibold text-orange-700' : ''}>{statusOf(r) === 'returned' ? '—' : money(r.grandTotal - r.paidAmount)}</span> },
+          { key: 'status', header: 'Status', card: 'badge', cell: (r) => <Badge value={statusOf(r)} /> },
+          { key: 'payment', header: 'Payment', card: 'badge', cell: (r) => (statusOf(r) === 'returned' ? '' : <Badge value={r.paymentStatus} />) },
+        ]}
+        actions={(r) => {
+          const unpaid = isUnpaid(r);
+          const returned = statusOf(r) === 'returned';
+          return (
+            <>
+              <IconBtn icon="eye" label="Open (payments, details)" tone="brand" href={`/${kind}/${r.id}`} />
+              <IconBtn icon="printer" label="Invoice" href={`/${kind}/${r.id}/invoice`} />
+              {can(`${kind}-add`) && unpaid && <IconBtn icon="cash" label="Add payment" tone="orange" onClick={() => addPayment(r)} />}
+              {!isSale && ['ordered', 'pending'].includes(r.status) && can('purchases-edit') && <IconBtn icon="check" label="Mark as received" tone="green" onClick={() => receive(r)} />}
+              {can(`${kind}-edit`) && !returned && statusOf(r) !== 'draft' && <IconBtn icon="undo" label={isSale ? 'Customer return / cancel' : 'Cancel / return purchase'} onClick={() => giveBack(r)} />}
+              {can(`${kind}-delete`) && <IconBtn icon="trash" label="Delete" tone="red" onClick={() => remove(r)} />}
+            </>
+          );
+        }}
+        after={!dueOnly ? <Pager page={page} total={total} limit={LIMIT} onChange={setPage} /> : null}
+      />
 
       {payRow && (
         <Modal title={`Add payment — ${payRow.referenceNo}`} onClose={() => setPayRow(null)}>

@@ -5,6 +5,7 @@ import { api, money } from '@/lib/api';
 import IconBtn from './IconBtn';
 import { Icon } from './icons';
 import { ErrorText, Field } from './ui';
+import ResponsiveTable from './ResponsiveTable';
 
 type Line = { description: string; qty: number; unitPrice: number };
 const DEFAULTS = {
@@ -57,7 +58,7 @@ export default function ProposalForm({ id }: { id?: string }) {
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <h1 className="text-xl font-semibold">{id ? 'Edit proposal' : 'New proposal'}</h1>
-      <div className="card grid gap-4 p-5 sm:grid-cols-2">
+      <div className="card grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
         <div className="sm:col-span-2"><Field label="Title"><input className="input" value={form.title} onChange={(e) => set('title', e.target.value)} /></Field></div>
         <div className="sm:col-span-2"><Field label="Subtitle"><input className="input" value={form.subtitle ?? ''} onChange={(e) => set('subtitle', e.target.value)} /></Field></div>
         <Field label="Customer / project name (optional)"><input className="input" value={form.customerName ?? ''} onChange={(e) => set('customerName', e.target.value)} /></Field>
@@ -68,7 +69,7 @@ export default function ProposalForm({ id }: { id?: string }) {
         <div className="sm:col-span-2"><Field label="Email"><input className="input" value={form.email ?? ''} onChange={(e) => set('email', e.target.value)} /></Field></div>
       </div>
 
-      <div className="card p-5">
+      <div className="card p-4 sm:p-5">
         <div className="relative mb-3">
           <input className="input" placeholder="Add a product from your catalogue (name or code)…" value={search} onChange={(e) => setSearch(e.target.value)} />
           {!!results.length && (
@@ -77,28 +78,28 @@ export default function ProposalForm({ id }: { id?: string }) {
             </div>
           )}
         </div>
-        <table className="w-full text-sm">
-          <thead><tr><th className="th w-8">#</th><th className="th">Description</th><th className="th w-20">Qty</th><th className="th w-32">Unit price</th><th className="th w-28 text-right">Total</th><th /></tr></thead>
-          <tbody className="divide-y divide-slate-100">
-            {lines.map((l, i) => (
-              <tr key={i}>
-                <td className="td">{i + 1}</td>
-                <td className="td"><input className="input" value={l.description} onChange={(e) => patch(i, { description: e.target.value })} placeholder="Description" /></td>
-                <td className="td"><input type="number" step="any" className="input" value={l.qty} onChange={(e) => patch(i, { qty: Number(e.target.value) })} /></td>
-                <td className="td"><input type="number" step="any" className="input" value={l.unitPrice} onChange={(e) => patch(i, { unitPrice: Number(e.target.value) })} /></td>
-                <td className="td text-right">{money(l.qty * l.unitPrice)}</td>
-                <td className="td"><IconBtn icon="trash" label="Remove line" tone="red" onClick={() => setLines((x) => x.filter((_, j) => j !== i))} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ResponsiveTable
+          rows={lines}
+          rowKey={(_l, i) => i}
+          wrapClassName=""
+          headClassName=""
+          empty="No lines yet"
+          columns={[
+            { key: 'n', header: '#', className: 'w-8', card: 'hidden', cell: (_l, i) => i + 1 },
+            { key: 'desc', header: 'Description', card: 'full', cardLabel: '', cell: (l, i) => <input className="input" value={l.description} onChange={(e) => patch(i, { description: e.target.value })} placeholder="Description" /> },
+            { key: 'qty', header: 'Qty', className: 'w-20', cell: (l, i) => <input type="number" inputMode="decimal" step="any" className="input" value={l.qty} onChange={(e) => patch(i, { qty: Number(e.target.value) })} /> },
+            { key: 'price', header: 'Unit price', className: 'w-32', cell: (l, i) => <input type="number" inputMode="decimal" step="any" className="input" value={l.unitPrice} onChange={(e) => patch(i, { unitPrice: Number(e.target.value) })} /> },
+            { key: 'total', header: 'Total', align: 'right', className: 'w-28', card: 'full', cell: (l) => money(l.qty * l.unitPrice), cardCell: (l) => <div className="text-right font-semibold">{money(l.qty * l.unitPrice)}</div> },
+          ]}
+          actions={(_l, i) => <IconBtn icon="trash" label="Remove line" tone="red" onClick={() => setLines((x) => x.filter((_, j) => j !== i))} />}
+        />
         <button className="btn-ghost mt-3" onClick={() => setLines((l) => [...l, { description: '', qty: 1, unitPrice: 0 }])}><Icon name="plus" className="h-4 w-4" /> Add line</button>
         <div className="mt-3 text-right text-lg font-semibold">Grand total: {money(total)}</div>
       </div>
 
       <div className="card p-5"><Field label="Closing text (under the table)"><textarea className="input" rows={2} value={form.thanks ?? ''} onChange={(e) => set('thanks', e.target.value)} /></Field></div>
       <ErrorText msg={error} />
-      <div className="flex justify-end gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
         <button className="btn-ghost" onClick={() => router.push('/proposals')}>Cancel</button>
         <button className="btn-primary" disabled={busy || !form.title?.trim()} onClick={save}>{busy ? 'Saving…' : 'Save proposal'}</button>
       </div>

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/icons';
 import Logo from '@/components/Logo';
 import { ErrorText, Field, Modal } from '@/components/ui';
@@ -26,6 +26,12 @@ export default function POS() {
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<any>(null);
   const [refresh, setRefresh] = useState(0);
+  // Phones and small tablets show one panel at a time: the products, or the cart.
+  const [view, setView] = useState<'products' | 'cart'>('products');
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // Focus the search on big screens only: on a phone it would pop the keyboard over the products.
+  useEffect(() => { if (window.matchMedia('(min-width: 1024px)').matches) searchRef.current?.focus(); }, []);
 
   useEffect(() => {
     Promise.all([api('/categories?all=1'), api('/customers?all=1')]).then(([c, cu]) => {
@@ -63,6 +69,9 @@ export default function POS() {
     return [...c, { product: p, qty: 1 }];
   });
   const patch = (id: number, v: Partial<CartLine>) => setCart((c) => c.map((l) => (l.product.id === id ? { ...l, ...v } : l)));
+  const step = (l: CartLine, by: number) => patch(l.product.id, { qty: Math.max(0, +(l.qty + by).toFixed(3)) });
+  const inCart = useMemo(() => new Map(cart.map((l) => [l.product.id, l.qty])), [cart]);
+  const items = cart.reduce((a, l) => a + l.qty, 0);
 
   const submit = async (status: 'completed' | 'draft') => {
     setError(''); setBusy(true);
@@ -77,30 +86,32 @@ export default function POS() {
           payment: amount > 0 ? { amount, method } : undefined,
         },
       });
-      setReceipt(sale); setCart([]); setPaid(''); setOrderDiscount(''); setShipping('');
+      setReceipt(sale); setCart([]); setPaid(''); setOrderDiscount(''); setShipping(''); setView('products');
       setRefresh((n) => n + 1);
     } catch (e: any) { setError(e.message); } finally { setBusy(false); }
   };
 
   return (
-    <div className="grid h-full gap-4 lg:grid-cols-[1fr_420px]">
-      <div className="flex min-h-0 flex-col">
-        <div className="mb-3 flex flex-wrap gap-2">
-          <div className="relative">
-            <Icon name="search" className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input className="input !w-72 !pl-9" placeholder="Search name or code…" value={search} onChange={(e) => setSearch(e.target.value)} autoFocus />
+    <div className="grid gap-4 pb-24 lg:h-full lg:grid-cols-[1fr_420px] lg:pb-0">
+      <div className={`flex min-h-0 flex-col ${view === 'cart' ? 'max-lg:hidden' : ''}`}>
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <div className="relative w-full sm:w-72">
+            <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input ref={searchRef} type="search" enterKeyHint="search" className="input !py-2.5 !pl-9 sm:!py-2" placeholder="Search name or code…" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
-          <select className="input !w-52" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+          <select className="input !py-2.5 sm:!w-52 sm:!py-2" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
             <option value="">All categories</option>
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
-        <div className="grid flex-1 grid-cols-2 content-start gap-3 overflow-y-auto sm:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 content-start gap-3 sm:grid-cols-3 lg:flex-1 lg:overflow-y-auto xl:grid-cols-4">
           {products.map((p) => {
             const sp = special.get(p.id);
+            const n = inCart.get(p.id);
             return (
               <button key={p.id} onClick={() => add(p)} disabled={p.qty <= 0}
-                className="card overflow-hidden text-left transition hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-md disabled:opacity-40">
+                className={`card relative overflow-hidden text-left transition hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-md active:scale-[0.98] disabled:opacity-40 ${n ? 'border-amber-400 ring-1 ring-amber-300' : ''}`}>
+                {n ? <span className="absolute right-2 top-2 z-10 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-slate-900 shadow">×{n}</span> : null}
                 <div className="flex h-24 w-full items-center justify-center bg-slate-100 text-slate-300">
                   {p.image
                     // eslint-disable-next-line @next/next/no-img-element
@@ -122,40 +133,54 @@ export default function POS() {
         </div>
       </div>
 
-      <div className="card flex min-h-0 flex-col p-4">
-        <select className="input mb-3" value={customerId} onChange={(e) => { setCustomerId(e.target.value); setCart((c) => c.map((l) => ({ ...l, price: undefined }))); }}>
+      <div className={`card flex min-h-0 flex-col p-4 ${view === 'products' ? 'max-lg:hidden' : ''}`}>
+        <div className="mb-3 flex items-center justify-between lg:hidden">
+          <button className="btn-ghost !px-3" onClick={() => setView('products')}><Icon name="back" className="h-4 w-4" /> Products</button>
+          <span className="text-sm font-semibold">Cart · {cart.length} {cart.length === 1 ? 'line' : 'lines'}</span>
+        </div>
+        <select className="input mb-3 !py-2.5 sm:!py-2" value={customerId} onChange={(e) => { setCustomerId(e.target.value); setCart((c) => c.map((l) => ({ ...l, price: undefined }))); }}>
           <option value="">No customer</option>
           {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
 
-        <div className="flex-1 overflow-y-auto">
+        <div className="lg:flex-1 lg:overflow-y-auto">
           {cart.map((l) => {
             const eff = priceOf(l), isSpecial = special.has(l.product.id) && l.price === undefined;
             const changed = l.price !== undefined && l.price !== basePrice(l.product);
             return (
-              <div key={l.product.id} className="border-b border-slate-100 py-2 text-sm">
-                <div className="flex items-center gap-2">
+              <div key={l.product.id} className="border-b border-slate-100 py-2 text-sm max-lg:py-2.5">
+                <div className="flex items-start gap-2">
                   <div className="flex-1 font-medium">{l.product.name}</div>
-                  <button className="text-slate-400 hover:text-red-500" onClick={() => setCart((c) => c.filter((x) => x.product.id !== l.product.id))}><Icon name="x" className="h-4 w-4" /></button>
+                  <div className="font-semibold lg:hidden">{money(eff * l.qty)}</div>
+                  <button className="-m-1 p-1 text-slate-400 hover:text-red-500" aria-label={`Remove ${l.product.name}`} onClick={() => setCart((c) => c.filter((x) => x.product.id !== l.product.id))}><Icon name="x" className="h-5 w-5 lg:h-4 lg:w-4" /></button>
                 </div>
-                <div className="mt-1 flex items-center gap-2">
-                  <input type="number" min={0} step="any" className="input !w-20 !px-2" value={l.qty} onChange={(e) => patch(l.product.id, { qty: Number(e.target.value) })} />
+                <div className="mt-1 flex flex-wrap items-center gap-2 max-lg:mt-1.5">
+                  <div className="flex items-center">
+                    <button type="button" className="h-9 w-9 rounded-l-lg border border-slate-300 bg-white text-lg leading-none text-slate-600 active:bg-slate-100 lg:hidden" aria-label="Less" onClick={() => step(l, -1)}>−</button>
+                    <input type="number" inputMode="decimal" min={0} step="any" className="input !w-16 !rounded-none !px-2 text-center max-lg:!h-9 max-lg:border-x-0 lg:!w-20 lg:!rounded-lg lg:text-left" value={l.qty} onChange={(e) => patch(l.product.id, { qty: Number(e.target.value) })} aria-label="Quantity" />
+                    <button type="button" className="h-9 w-9 rounded-r-lg border border-slate-300 bg-white text-lg leading-none text-slate-600 active:bg-slate-100 lg:hidden" aria-label="More" onClick={() => step(l, 1)}>+</button>
+                  </div>
                   <span className="text-xs text-slate-400">{l.product.unit?.unitCode} ×</span>
-                  <input type="number" min={0} step="any" className={`input !w-24 !px-2 ${isSpecial || changed ? 'border-orange-300 bg-orange-50' : ''}`} value={eff}
-                    onChange={(e) => patch(l.product.id, { price: Number(e.target.value) })} title="Price per 1 unit — change it for this sale only" />
+                  <input type="number" inputMode="decimal" min={0} step="any" className={`input !w-24 !px-2 max-lg:!h-9 ${isSpecial || changed ? 'border-orange-300 bg-orange-50' : ''}`} value={eff}
+                    onChange={(e) => patch(l.product.id, { price: Number(e.target.value) })} title="Price per 1 unit — change it for this sale only" aria-label="Price per unit" />
                   {isSpecial && <span className="text-[11px] text-orange-600" title={`${customer?.name} paid this last time`}>last price</span>}
                   {changed && customerId && <span className="text-[11px] text-orange-600">new price (remembered after the sale)</span>}
-                  <div className="ml-auto w-20 text-right font-medium">{money(eff * l.qty)}</div>
+                  <div className="ml-auto hidden w-20 text-right font-medium lg:block">{money(eff * l.qty)}</div>
                 </div>
               </div>
             );
           })}
-          {!cart.length && <p className="py-10 text-center text-sm text-slate-400">Cart is empty</p>}
+          {!cart.length && (
+            <div className="py-10 text-center text-sm text-slate-400">
+              Cart is empty
+              <button className="btn-ghost mx-auto mt-3 flex lg:hidden" onClick={() => setView('products')}>Add products</button>
+            </div>
+          )}
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <Field label="Discount"><input className="input" type="number" value={orderDiscount} onChange={(e) => setOrderDiscount(e.target.value)} /></Field>
-          <Field label="Shipping"><input className="input" type="number" value={shipping} onChange={(e) => setShipping(e.target.value)} /></Field>
+          <Field label="Discount"><input className="input" type="number" inputMode="decimal" value={orderDiscount} onChange={(e) => setOrderDiscount(e.target.value)} /></Field>
+          <Field label="Shipping"><input className="input" type="number" inputMode="decimal" value={shipping} onChange={(e) => setShipping(e.target.value)} /></Field>
         </div>
         <div className="my-3 space-y-1 border-t border-slate-200 pt-3 text-sm">
           <div className="flex justify-between"><span>Subtotal</span><span>{money(totals.sub)}</span></div>
@@ -165,14 +190,39 @@ export default function POS() {
           <Field label="Payment method">
             <select className="input" value={method} onChange={(e) => setMethod(e.target.value)}><option value="cash">Cash</option><option value="whish">Whish</option></select>
           </Field>
-          <Field label="Amount received"><input className="input" type="number" placeholder={money(totals.grand)} value={paid} onChange={(e) => setPaid(e.target.value)} /></Field>
+          <Field label="Amount received"><input className="input" type="number" inputMode="decimal" placeholder={money(totals.grand)} value={paid} onChange={(e) => setPaid(e.target.value)} /></Field>
         </div>
         <p className="mt-1 text-xs text-slate-400">Empty = full total. A lower amount leaves the rest unpaid (orange) — add the next payments later from the invoice.</p>
         <ErrorText msg={error} />
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <button className="btn-ghost" disabled={!cart.length || busy} onClick={() => submit('draft')}>Save draft</button>
-          <button className="btn-primary" disabled={!cart.length || busy} onClick={() => submit('completed')}>{busy ? 'Saving…' : 'Pay & complete'}</button>
+          <button className="btn-ghost max-lg:!py-3" disabled={!cart.length || busy} onClick={() => submit('draft')}>Save draft</button>
+          <button className="btn-primary max-lg:!py-3" disabled={!cart.length || busy} onClick={() => submit('completed')}>{busy ? 'Saving…' : 'Pay & complete'}</button>
         </div>
+      </div>
+
+      {/* Phones / small tablets: always-visible cart bar */}
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 px-4 pt-3 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] backdrop-blur lg:hidden print:hidden" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+        {view === 'products' ? (
+          <button className="flex w-full items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-left text-white active:bg-slate-800 disabled:opacity-60" disabled={!cart.length} onClick={() => setView('cart')}>
+            <span className="relative">
+              <Icon name="cart" className="h-6 w-6" />
+              {cart.length > 0 && <span className="absolute -right-2 -top-2 min-w-5 rounded-full bg-amber-400 px-1.5 text-center text-[11px] font-bold leading-5 text-slate-900">{+items.toFixed(2)}</span>}
+            </span>
+            <span className="flex-1">
+              <span className="block text-xs text-slate-300">{cart.length ? `${cart.length} ${cart.length === 1 ? 'product' : 'products'} in cart` : 'Tap products to add them'}</span>
+              <span className="block text-lg font-semibold leading-tight">{money(totals.grand)}</span>
+            </span>
+            <span className="text-sm font-medium text-amber-300">View cart →</span>
+          </button>
+        ) : (
+          <div className="flex items-center gap-3">
+            <div className="flex-1">
+              <div className="text-xs text-slate-500">Total</div>
+              <div className="text-lg font-semibold leading-tight">{money(totals.grand)}</div>
+            </div>
+            <button className="btn-primary !px-5 !py-3" disabled={!cart.length || busy} onClick={() => submit('completed')}>{busy ? 'Saving…' : 'Pay & complete'}</button>
+          </div>
+        )}
       </div>
 
       {receipt && (
@@ -198,7 +248,7 @@ export default function POS() {
               {receipt.payments?.[0]?.change > 0 && <div className="flex justify-between"><span>Change</span><span>{money(receipt.payments[0].change)}</span></div>}
             </div>
           </div>
-          <div className="mt-4 flex justify-end gap-2 print:hidden">
+          <div className="mt-4 grid grid-cols-2 gap-2 print:hidden sm:flex sm:justify-end">
             <button className="btn-ghost" onClick={() => setReceipt(null)}>Close</button>
             <button className="btn-primary" onClick={() => window.print()}><Icon name="printer" className="h-4 w-4" /> Print receipt</button>
           </div>

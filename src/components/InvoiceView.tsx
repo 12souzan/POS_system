@@ -26,13 +26,13 @@ export default function InvoiceView({ kind }: { kind: 'sales' | 'purchases' }) {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="mb-4 flex justify-between print:hidden">
+      <div className="mb-4 flex flex-wrap justify-between gap-2 print:hidden">
         <button className="btn-ghost" onClick={() => router.back()}><Icon name="back" className="h-4 w-4" /> Back</button>
         <button className="btn-primary" onClick={() => window.print()}><Icon name="printer" className="h-4 w-4" /> Print invoice</button>
       </div>
 
-      <div className="print-area card relative overflow-hidden bg-white p-8">
-        <div className="flex items-start justify-between border-b border-slate-200 pb-6">
+      <div className="print-area card relative overflow-hidden bg-white p-4 sm:p-8 print:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-6">
           <div className="flex items-center gap-4">
             <Logo size={72} />
             <div>
@@ -42,7 +42,7 @@ export default function InvoiceView({ kind }: { kind: 'sales' | 'purchases' }) {
               {settings.email && <div className="text-sm text-slate-500">{settings.email}</div>}
             </div>
           </div>
-          <div className="text-right">
+          <div className="sm:text-right print:text-right">
             <div className="text-2xl font-bold tracking-wide text-slate-800">{isSale ? 'INVOICE' : 'PURCHASE INVOICE'}</div>
             <div className="text-sm text-slate-500">{doc.referenceNo}</div>
             <div className="text-sm text-slate-500">{fdate(doc.createdAt)}</div>
@@ -59,7 +59,7 @@ export default function InvoiceView({ kind }: { kind: 'sales' | 'purchases' }) {
           {party?.address && <div className="text-sm text-slate-500">{party.address}{party.city ? `, ${party.city}` : ''}</div>}
         </div>
 
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full min-w-[30rem] text-sm">
           <thead>
             <tr className="border-y border-slate-200 bg-slate-50">
               <th className="th">#</th><th className="th">Product</th><th className="th text-right">Qty</th>
@@ -75,9 +75,9 @@ export default function InvoiceView({ kind }: { kind: 'sales' | 'purchases' }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
 
-        <div className="ml-auto mt-4 w-64 space-y-1 text-sm">
+        <div className="ml-auto mt-4 w-full space-y-1 text-sm sm:w-64 print:w-64">
           <div className="flex justify-between"><span>Subtotal</span><span>{money(isSale ? doc.totalPrice : doc.totalCost)}</span></div>
           {doc.orderDiscount > 0 && <div className="flex justify-between"><span>Discount</span><span>− {money(doc.orderDiscount)}</span></div>}
           {doc.shippingCost > 0 && <div className="flex justify-between"><span>Shipping</span><span>{money(doc.shippingCost)}</span></div>}
@@ -89,21 +89,21 @@ export default function InvoiceView({ kind }: { kind: 'sales' | 'purchases' }) {
         {!!doc.returns?.length && (
           <div className="mt-6 text-sm">
             <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Returned items</div>
-            <table className="w-full">
+            <div className="overflow-x-auto"><table className="w-full min-w-[30rem]">
               <thead><tr className="border-y border-slate-200 bg-slate-50"><th className="th">Date</th><th className="th">Product</th><th className="th text-right">Qty</th><th className="th">Reason</th><th className="th text-right">Value</th></tr></thead>
               <tbody>
                 {doc.returns.map((r: any) => (
                   <tr key={r.id} className="border-b border-slate-100"><td className="td">{fdate(r.createdAt)}</td><td className="td">{r.product?.name}</td><td className="td text-right">{r.qty}</td><td className="td text-slate-500">{r.note}</td><td className="td text-right text-orange-700">− {money(r.amount)}</td></tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
 
         {!!doc.payments?.length && (
           <div className="mt-6 text-sm">
             <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Payment transactions</div>
-            <table className="w-full">
+            <div className="overflow-x-auto"><table className="w-full min-w-[30rem]">
               <thead><tr className="border-y border-slate-200 bg-slate-50"><th className="th">#</th><th className="th">Date</th><th className="th">Method</th><th className="th">Note</th><th className="th text-right">Paid</th><th className="th text-right">Balance</th></tr></thead>
               <tbody>
                 {doc.payments.map((p: any, n: number) => {
@@ -117,7 +117,7 @@ export default function InvoiceView({ kind }: { kind: 'sales' | 'purchases' }) {
                   );
                 })}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
         {doc.note && <div className="mt-5 whitespace-pre-line rounded-lg bg-slate-50 p-3 text-sm text-slate-600"><b>Note:</b> {doc.note}</div>}

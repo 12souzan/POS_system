@@ -14,7 +14,7 @@ const TONES: Record<string, string> = {
 export default function IconBtn({ icon, label, onClick, href, tone = 'slate' }: {
   icon: string; label: string; onClick?: () => void; href?: string; tone?: keyof typeof TONES;
 }) {
-  const cls = `inline-flex h-8 w-8 items-center justify-center rounded-lg transition ${TONES[tone]}`;
+  const cls = `inline-flex h-10 w-10 md:h-8 md:w-8 items-center justify-center rounded-lg transition ${TONES[tone]}`;
   return href ? (
     <Link href={href} title={label} aria-label={label} className={cls}><Icon name={icon} className="h-[18px] w-[18px]" /></Link>
   ) : (

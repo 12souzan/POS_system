@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { Badge } from '@/components/ui';
+import type { CardRole } from '@/components/ResponsiveTable';
 import { imgUrl, money } from './api';
 
 export type FieldDef = {
@@ -9,21 +10,23 @@ export type FieldDef = {
   from?: { path: string; label?: string };   // load select options from the API
   createOnly?: boolean; required?: boolean; defaultValue?: any;
   table?: boolean | ((r: any) => ReactNode);  // show in the table (true) or custom render
+  card?: CardRole;                            // where it goes on the phone card (default: first = title, others = fields)
 };
 export type Resource = {
   title: string; singular: string; path: string; perm: string; fields: FieldDef[];
-  extraColumns?: { label: string; render: (r: any) => ReactNode }[];
+  extraColumns?: { label: string; render: (r: any) => ReactNode; card?: CardRole }[];
   extraActions?: (r: any) => { href: string; icon: string; label: string }[];
   footer?: (totals: any) => ReactNode;   // <tr> shown under the table (uses totals returned by the API)
+  summary?: (totals: any) => [ReactNode, ReactNode][];   // the same totals as label / value lines for phones
 };
 
-const active: FieldDef = { key: 'isActive', label: 'Active', type: 'checkbox', defaultValue: true, table: (r) => <Badge value={r.isActive ? 'paid' : 'draft'} /> };
+const active: FieldDef = { key: 'isActive', label: 'Active', type: 'checkbox', defaultValue: true, card: 'badge', table: (r) => <Badge value={r.isActive ? 'paid' : 'draft'} label={r.isActive ? 'Active' : 'Inactive'} /> };
 
 // Customers & suppliers: only the fields the shop really uses.
 const contact: FieldDef[] = [
   { key: 'name', label: 'Name', required: true, table: true },
-  { key: 'phoneNumber', label: 'Phone', table: true },
-  { key: 'email', label: 'Email', type: 'email', table: true },
+  { key: 'phoneNumber', label: 'Phone', table: true, card: 'subtitle' },
+  { key: 'email', label: 'Email', type: 'email', table: true, card: 'full' },
   { key: 'address', label: 'Address' },
   { key: 'city', label: 'City', table: true },
   active,
@@ -33,13 +36,13 @@ export const RESOURCES: Record<string, Resource> = {
   products: {
     title: 'Products', singular: 'Product', path: '/products', perm: 'products',
     fields: [
-      { key: 'image', label: 'Photo', type: 'image',
+      { key: 'image', label: 'Photo', type: 'image', card: 'leading',
         table: (r) => (r.image
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={imgUrl(r.image)} alt="" className="h-10 w-10 rounded-lg object-cover" />
           : <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-300">–</span>) },
       { key: 'name', label: 'Name', required: true, table: true },
-      { key: 'code', label: 'Code / barcode', required: true, table: true },
+      { key: 'code', label: 'Code / barcode', required: true, table: true, card: 'subtitle' },
       { key: 'categoryId', label: 'Category', type: 'select', from: { path: '/categories' } },
       { key: 'brandId', label: 'Brand', type: 'select', from: { path: '/brands', label: 'title' } },
       { key: 'unitId', label: 'Unit (piece / metre)', type: 'select', from: { path: '/units', label: 'unitName' }, required: true },
@@ -68,6 +71,7 @@ export const RESOURCES: Record<string, Resource> = {
         <td className="td text-xs font-normal text-slate-500" colSpan={3}>Stock value: cost {money(t.stockCost)} · selling {money(t.stockPrice)}</td>
       </tr>
     ),
+    summary: (t) => [['Products', t.count], ['Sum of costs', money(t.sumCost)], ['Sum of prices', money(t.sumPrice)], ['Stock value (cost)', money(t.stockCost)], ['Stock value (selling)', money(t.stockPrice)]],
   },
   categories: { title: 'Categories', singular: 'Category', path: '/categories', perm: 'category',
     fields: [{ key: 'name', label: 'Name', required: true, table: true }, { key: 'parentId', label: 'Parent category', type: 'select', from: { path: '/categories' } }, active],
@@ -90,7 +94,7 @@ export const RESOURCES: Record<string, Resource> = {
   users: { title: 'Users', singular: 'User', path: '/users', perm: 'users',
     fields: [
       { key: 'name', label: 'Name', required: true, table: true },
-      { key: 'email', label: 'Email', type: 'email', required: true, table: true },
+      { key: 'email', label: 'Email', type: 'email', required: true, table: true, card: 'subtitle' },
       { key: 'password', label: 'Password (leave empty to keep)', type: 'password' },
       { key: 'phone', label: 'Phone' },
       { key: 'roleId', label: 'Role', type: 'select', from: { path: '/roles' }, required: true },

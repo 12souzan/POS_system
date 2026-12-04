@@ -22,15 +22,15 @@ export default function ProposalView() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="mb-4 flex justify-between print:hidden">
+      <div className="mb-4 flex flex-wrap justify-between gap-2 print:hidden">
         <button className="btn-ghost" onClick={() => router.push('/proposals')}><Icon name="back" className="h-4 w-4" /> Proposals</button>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {can('proposals-edit') && <Link href={`/proposals/${id}/edit`} className="btn-ghost"><Icon name="pencil" className="h-4 w-4" /> Edit</Link>}
           <button className="btn-primary" onClick={() => window.print()}><Icon name="printer" className="h-4 w-4" /> Print / save as PDF</button>
         </div>
       </div>
 
-      <div className="print-area card flex min-h-[1000px] flex-col bg-white px-10 py-10" style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}>
+      <div className="print-area card flex flex-col bg-white px-4 py-8 sm:min-h-[1000px] sm:px-10 sm:py-10 print:min-h-[1000px] print:px-10" style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}>
         <div className="flex justify-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo-proposal.jpg" alt="logo" className="h-44 w-44 object-contain" />
@@ -45,7 +45,7 @@ export default function ProposalView() {
           <div className="py-2"><b>Email:</b> {p.email}</div>
         </div>
 
-        <table className="mt-6 w-full border-collapse text-[11px]">
+        <div className="mt-6 overflow-x-auto"><table className="w-full min-w-[28rem] border-collapse text-[11px]">
           <thead>
             <tr style={{ backgroundColor: ORANGE }} className="text-white">
               <th className="w-12 border border-slate-200 py-2">No.</th><th className="border border-slate-200 py-2">Description</th>
@@ -64,7 +64,7 @@ export default function ProposalView() {
               <td colSpan={4} className="py-2.5 text-center uppercase">Grand Total</td><td className="py-2.5 text-center">{usd(p.total)}</td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
 
         {p.thanks && <p className="mt-8 text-center text-[11px] text-slate-600">{p.thanks}</p>}
         <div className="mt-auto flex items-center justify-between border-t pt-2 text-[9px] text-slate-500" style={{ borderColor: '#E5C158' }}>

@@ -65,7 +65,7 @@ export default function RolesPage() {
               <input type="checkbox" checked={full} onChange={(e) => setEdit({ ...edit, permissions: e.target.checked ? ['*'] : [] })} /> Full access (all permissions)
             </label>
             {!full && (
-              <table className="w-full text-sm">
+              <div className="-mx-4 overflow-x-auto sm:mx-0"><table className="w-full min-w-[26rem] text-sm">
                 <thead><tr><th className="th">Module</th>{PERMISSION_ACTIONS.map((a) => <th key={a} className="th text-center">{a}</th>)}</tr></thead>
                 <tbody className="divide-y divide-slate-100">
                   {PERMISSION_MODULES.map((m) => (
@@ -77,7 +77,7 @@ export default function RolesPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
             <ErrorText msg={error} />
             <div className="flex justify-end gap-2">

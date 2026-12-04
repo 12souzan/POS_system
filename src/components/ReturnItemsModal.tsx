@@ -1,6 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { api, money } from '@/lib/api';
+import ResponsiveTable from './ResponsiveTable';
 import { ErrorText, Field, Modal } from './ui';
 
 /**
@@ -55,30 +56,32 @@ export default function ReturnItemsModal({ kind, doc, onClose, onDone }: { kind:
     <Modal title={`Return items — ${doc.referenceNo}`} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         <p className="text-slate-500">{isSale ? 'Choose what the customer brings back. Stock goes up' : 'Choose what you send back to the supplier. Stock goes down'} and the {isSale ? 'invoice' : 'purchase'} total is reduced.</p>
-        <table className="w-full">
-          <thead><tr><th className="th">Product</th><th className="th text-right">Qty now</th><th className="th text-right">{isSale ? 'Price' : 'Cost'} / unit</th><th className="th w-40">Return qty</th></tr></thead>
-          <tbody className="divide-y divide-slate-100">
-            {doc.items.map((i: any) => (
-              <tr key={i.id} className={i.qty <= 0 ? 'text-slate-300' : ''}>
-                <td className="td">{i.product?.name}{i.returnedQty > 0 && <span className="ml-2 text-xs text-orange-600">({i.returnedQty} already returned)</span>}</td>
-                <td className="td text-right">{i.qty} {i.product?.unit?.unitCode}</td>
-                <td className="td text-right">{money(i[priceKey])}</td>
-                <td className="td">
-                  <div className="flex items-center gap-1">
-                    <input type="number" min={0} max={i.qty} step="any" disabled={i.qty <= 0} className="input !px-2" value={qty[i.id] ?? ''} placeholder="0" onChange={(e) => setQty({ ...qty, [i.id]: e.target.value })} />
-                    <button type="button" disabled={i.qty <= 0} className="rounded px-2 py-1 text-xs text-brand-600 hover:bg-brand-50" onClick={() => setQty({ ...qty, [i.id]: String(i.qty) })}>all</button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ResponsiveTable
+          rows={doc.items}
+          rowKey={(i: any) => i.id}
+          wrapClassName=""
+          headClassName=""
+          tableClassName="w-full"
+          rowClassName={(i: any) => (i.qty <= 0 ? 'text-slate-300' : undefined)}
+          columns={[
+            { key: 'product', header: 'Product', cell: (i: any) => <>{i.product?.name}{i.returnedQty > 0 && <span className="ml-2 text-xs font-normal text-orange-600">({i.returnedQty} already returned)</span>}</> },
+            { key: 'qty', header: 'Qty now', align: 'right', cell: (i: any) => `${i.qty} ${i.product?.unit?.unitCode ?? ''}` },
+            { key: 'price', header: `${isSale ? 'Price' : 'Cost'} / unit`, align: 'right', cell: (i: any) => money(i[priceKey]) },
+            { key: 'ret', header: 'Return qty', className: 'w-40', card: 'full',
+              cell: (i: any) => (
+                <div className="flex items-center gap-1">
+                  <input type="number" inputMode="decimal" min={0} max={i.qty} step="any" disabled={i.qty <= 0} className="input !px-2" value={qty[i.id] ?? ''} placeholder="0" onChange={(e) => setQty({ ...qty, [i.id]: e.target.value })} />
+                  <button type="button" disabled={i.qty <= 0} className="rounded px-2 py-1 text-xs text-brand-600 hover:bg-brand-50 max-md:px-3 max-md:py-2.5 max-md:text-sm" onClick={() => setQty({ ...qty, [i.id]: String(i.qty) })}>all</button>
+                </div>
+              ) },
+          ]}
+        />
 
         <Field label="Reason / note"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. wrong size, damaged…" /></Field>
 
         <div className="space-y-1 rounded-xl bg-slate-50 p-4">
           <div className="flex justify-between"><span>Value of the returned items</span><b>{money(calc.value)}</b></div>
-          <div className="flex justify-between"><span>{isSale ? 'Invoice' : 'Purchase'} total</span><span>{money(doc.grandTotal)} → <b>{money(calc.newGrand)}</b></span></div>
+          <div className="flex flex-wrap justify-between gap-x-3"><span>{isSale ? 'Invoice' : 'Purchase'} total</span><span>{money(doc.grandTotal)} → <b>{money(calc.newGrand)}</b></span></div>
           <div className="flex justify-between"><span>Already paid</span><span>{money(doc.paidAmount)}</span></div>
           {calc.allGone && <div className="text-xs text-orange-700">Everything is returned: the whole {isSale ? 'invoice' : 'purchase'} becomes “returned” (shipping included).</div>}
           <div className={`flex justify-between font-semibold ${calc.overpaid > 0.001 ? 'text-orange-700' : ''}`}><span>{isSale ? 'Overpaid — to give back to the customer' : 'Overpaid — the supplier owes you'}</span><span>{money(calc.overpaid)}</span></div>
@@ -95,7 +98,7 @@ export default function ReturnItemsModal({ kind, doc, onClose, onDone }: { kind:
         )}
 
         <ErrorText msg={error} />
-        <div className="flex justify-end gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
           <button className="btn-ghost" onClick={onClose}>Cancel</button>
           <button className="btn-primary" disabled={!calc.anyReturned || busy} onClick={submit}>{busy ? 'Saving…' : 'Confirm return'}</button>
         </div>

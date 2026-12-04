@@ -4,6 +4,7 @@ import { api, imgUrl, uploadImage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { FieldDef, Resource } from '@/lib/resources';
 import IconBtn from './IconBtn';
+import ResponsiveTable, { MobileSummary } from './ResponsiveTable';
 import { Icon } from './icons';
 import { RichEditor, sanitizeHtml } from './RichText';
 import { ErrorText, Field, Modal, Pager } from './ui';
@@ -148,42 +149,33 @@ export default function ResourcePage({ res, toolbar }: { res: Resource; toolbar?
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">{res.title}</h1>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {toolbar}
-          <input className="input !w-56" placeholder="Search…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
-          {can(`${res.perm}-add`) && <button className="btn-primary" onClick={() => setModal({ row: null })}><Icon name="plus" className="h-4 w-4" /> Add {res.singular.toLowerCase()}</button>}
+          <input type="search" className="input order-first w-full sm:order-none sm:!w-56" placeholder="Search…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+          {can(`${res.perm}-add`) && <button className="btn-primary max-sm:w-full max-sm:!py-2.5" onClick={() => setModal({ row: null })}><Icon name="plus" className="h-4 w-4" /> Add {res.singular.toLowerCase()}</button>}
         </div>
       </div>
       <ErrorText msg={error} />
-      <div className="card overflow-x-auto">
-        <table className="w-full">
-          <thead className="border-b border-slate-200 bg-slate-50">
-            <tr>
-              {tableFields.map((f) => <th key={f.key} className="th">{f.label}</th>)}
-              {res.extraColumns?.map((c) => <th key={c.label} className="th">{c.label}</th>)}
-              <th className="th text-right"></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {rows.map((r) => (
-              <tr key={r.id} className="hover:bg-slate-50">
-                {tableFields.map((f) => <td key={f.key} className="td">{typeof f.table === 'function' ? f.table(r) : r[f.key]}</td>)}
-                {res.extraColumns?.map((c) => <td key={c.label} className="td">{c.render(r)}</td>)}
-                <td className="td">
-                  <div className="flex justify-end gap-0.5">
-                    {res.extraActions?.(r).map((a) => <IconBtn key={a.label} href={a.href} icon={a.icon} label={a.label} tone="green" />)}
-                    {can(`${res.perm}-edit`) && <IconBtn icon="pencil" label="Edit" tone="brand" onClick={() => setModal({ row: r })} />}
-                    {can(`${res.perm}-delete`) && <IconBtn icon="trash" label="Delete" tone="red" onClick={() => remove(r)} />}
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {!rows.length && <tr><td className="td py-10 text-center text-slate-400" colSpan={99}>No records</td></tr>}
-          </tbody>
-          {res.footer && totals && <tfoot>{res.footer(totals)}</tfoot>}
-        </table>
-        <Pager page={page} total={total} limit={LIMIT} onChange={setPage} />
-      </div>
+      <ResponsiveTable
+        rows={rows}
+        rowKey={(r) => r.id}
+        tableClassName="w-full"
+        rowClassName={() => 'hover:bg-slate-50'}
+        columns={[
+          ...tableFields.map((f) => ({ key: f.key, header: f.label, card: f.card, cell: (r: any) => (typeof f.table === 'function' ? f.table(r) : r[f.key]) })),
+          ...(res.extraColumns ?? []).map((c) => ({ key: `x-${c.label}`, header: c.label, card: c.card, cell: c.render })),
+        ]}
+        actions={(r) => (
+          <>
+            {res.extraActions?.(r).map((a) => <IconBtn key={a.label} href={a.href} icon={a.icon} label={a.label} tone="green" />)}
+            {can(`${res.perm}-edit`) && <IconBtn icon="pencil" label="Edit" tone="brand" onClick={() => setModal({ row: r })} />}
+            {can(`${res.perm}-delete`) && <IconBtn icon="trash" label="Delete" tone="red" onClick={() => remove(r)} />}
+          </>
+        )}
+        footer={res.footer && totals ? res.footer(totals) : null}
+        summary={res.summary && totals ? <MobileSummary items={res.summary(totals)} /> : null}
+        after={<Pager page={page} total={total} limit={LIMIT} onChange={setPage} />}
+      />
       {modal && <FormModal res={res} row={modal.row} onClose={() => setModal(null)} onSaved={() => { setModal(null); load(); }} />}
     </div>
   );

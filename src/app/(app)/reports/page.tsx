@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/icons';
+import ResponsiveTable, { CardRole, MobileSummary } from '@/components/ResponsiveTable';
 import { ErrorText, Field } from '@/components/ui';
 import { api, fdate, money } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
@@ -38,69 +39,66 @@ const Stat = ({
   tone?: string;
 }) => (
   <div className="rounded-xl border border-slate-200 bg-white p-3">
-    <div className="text-xs uppercase tracking-wide text-slate-500">
+    <div className="text-[11px] uppercase tracking-wide text-slate-500 sm:text-xs">
       {label}
     </div>
-    <div className={`text-xl font-semibold ${tone}`}>
+    <div className={`break-words text-lg font-semibold sm:text-xl ${tone}`}>
       {value}
     </div>
   </div>
 );
 
+/**
+ * Report table: a table on desktop / print, cards on phones.
+ * `card` says where each column goes on the phone card (see ResponsiveTable); `total` is the TOTAL row.
+ */
 function Table({
   head,
   rows,
   right = [],
+  card = [],
+  total,
 }: {
   head: string[];
   rows: any[][];
   right?: number[];
+  card?: (CardRole | undefined)[];
+  total?: any[];
 }) {
   const safeRows = safeArray(rows);
 
   return (
-    <div className="card overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50">
-          <tr>
-            {head.map((h, i) => (
-              <th
-                key={`${h}-${i}`}
-                className={`th ${right.includes(i) ? 'text-right' : ''}`}
-              >
-                {h}
-              </th>
+    <ResponsiveTable
+      rows={safeRows}
+      rowKey={(_r, i) => i}
+      empty="No data for this period"
+      rowClassName={() => 'hover:bg-slate-50'}
+      columns={head.map((h, j) => ({
+        key: `${h}-${j}`,
+        header: h,
+        align: right.includes(j) ? ('right' as const) : undefined,
+        card: card[j],
+        cell: (r: any[]) => safeArray(r)[j] ?? '—',
+        // a corner value on the phone card gets its column name above it, so "0.00" is never unlabelled
+        cardCell: card[j] === 'badge'
+          ? (r: any[]) => <><div className="text-[10px] font-medium uppercase tracking-wide text-slate-400">{h}</div><div className="font-semibold">{safeArray(r)[j] ?? '—'}</div></>
+          : undefined,
+      }))}
+      footer={
+        total ? (
+          <tr className="border-t-2 border-slate-300 bg-slate-50 font-semibold">
+            {head.map((h, j) => (
+              <td key={`${h}-${j}`} className={`td ${right.includes(j) ? 'text-right' : ''}`}>{total[j] ?? ''}</td>
             ))}
           </tr>
-        </thead>
-
-        <tbody className="divide-y divide-slate-100">
-          {safeRows.map((r, i) => (
-            <tr key={i} className="hover:bg-slate-50">
-              {safeArray(r).map((c, j) => (
-                <td
-                  key={j}
-                  className={`td ${right.includes(j) ? 'text-right' : ''}`}
-                >
-                  {c ?? '—'}
-                </td>
-              ))}
-            </tr>
-          ))}
-
-          {!safeRows.length && (
-            <tr>
-              <td
-                colSpan={head.length}
-                className="td py-8 text-center text-slate-400"
-              >
-                No data for this period
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
+        ) : null
+      }
+      summary={
+        total && safeRows.length ? (
+          <MobileSummary title="Total" items={head.slice(1).map((h, j): [string, any] => [h, total[j + 1] ?? '—'])} />
+        ) : null
+      }
+    />
   );
 }
 
@@ -211,7 +209,7 @@ export default function Reports() {
 
     return (
       <>
-        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <Stat
             label="Invoices"
             value={String(safeNumber(totals.invoices))}
@@ -247,9 +245,9 @@ export default function Reports() {
         <Table
           head={head}
           right={[1, 2, 3, 4, 5, 6, 7]}
-          rows={[
-            ...displayRows,
-            [
+          card={[undefined, undefined, 'badge']}
+          rows={displayRows}
+          total={[
               'TOTAL',
               safeNumber(totals.invoices),
               money(safeNumber(totals.sales)),
@@ -258,7 +256,6 @@ export default function Reports() {
               money(safeNumber(totals.cost)),
               money(safeNumber(totals.profit)),
               money(safeNumber(totals.purchases)),
-            ],
           ]}
         />
 
@@ -287,12 +284,13 @@ export default function Reports() {
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-1 rounded-xl bg-white p-1 shadow-sm print:hidden">
+      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0 print:hidden">
+      <div className="flex w-max gap-1 rounded-xl bg-white p-1 shadow-sm sm:w-auto sm:flex-wrap">
         {TABS.map(([k, l]) => (
           <button
             key={k}
             onClick={() => setTab(k)}
-            className={`rounded-lg px-4 py-2 text-sm font-medium ${
+            className={`shrink-0 rounded-lg px-4 py-2 text-sm font-medium ${
               tab === k
                 ? 'bg-slate-900 text-white'
                 : 'text-slate-600 hover:bg-slate-100'
@@ -302,10 +300,11 @@ export default function Reports() {
           </button>
         ))}
       </div>
+      </div>
 
       <div className="flex flex-wrap items-end gap-3 print:hidden">
         {tab === 'daily' && (
-          <div className="w-48">
+          <div className="w-full sm:w-48">
             <Field label="Day">
               <input
                 type="date"
@@ -318,7 +317,7 @@ export default function Reports() {
         )}
 
         {tab === 'monthly' && (
-          <div className="w-48">
+          <div className="w-full sm:w-48">
             <Field label="Month">
               <input
                 type="month"
@@ -331,7 +330,7 @@ export default function Reports() {
         )}
 
         {tab === 'yearly' && (
-          <div className="w-40">
+          <div className="w-full sm:w-40">
             <Field label="Year">
               <input
                 type="number"
@@ -345,7 +344,7 @@ export default function Reports() {
 
         {(tab === 'products' || tab === 'customers') && (
           <>
-            <div className="w-44">
+            <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
               <Field label="From">
                 <input
                   type="date"
@@ -356,7 +355,7 @@ export default function Reports() {
               </Field>
             </div>
 
-            <div className="w-44">
+            <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
               <Field label="To">
                 <input
                   type="date"
@@ -389,7 +388,7 @@ export default function Reports() {
                   : date}
               </h2>
 
-              <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                 <Stat
                   label="Invoices"
                   value={String(safeNumber(totals.invoices))}
@@ -473,6 +472,7 @@ export default function Reports() {
               <Table
                 head={['Invoice', 'Customer', 'Total', 'Paid', 'Due']}
                 right={[2, 3, 4]}
+                card={['title', 'subtitle', 'field', 'field', 'badge']}
                 rows={safeArray(data.sales).map((s: any) => [
                   s.referenceNo ?? '—',
                   s.customer ?? '—',
@@ -496,6 +496,7 @@ export default function Reports() {
               <Table
                 head={['Reference', 'Supplier', 'Total', 'Paid', 'Status']}
                 right={[2, 3]}
+                card={['title', 'subtitle', 'field', 'field', 'badge']}
                 rows={safeArray(data.purchases).map((s: any) => [
                   s.referenceNo ?? '—',
                   s.supplier || '—',
@@ -557,6 +558,7 @@ export default function Reports() {
                   'In stock',
                 ]}
                 right={[2, 3, 4, 5, 6]}
+                card={['subtitle', 'title', 'field', 'badge', 'field', 'field', 'field']}
                 rows={safeArray(data.rows).map((r: any) => [
                   r.code ?? '—',
                   r.name ?? '—',
@@ -617,6 +619,7 @@ export default function Reports() {
                   'Due',
                 ]}
                 right={[2, 3, 4, 5]}
+                card={['title', 'subtitle', 'field', 'field', 'field', 'badge']}
                 rows={safeArray(data.rows).map((r: any) => [
                   r.name ?? '—',
                   r.phone ?? '—',

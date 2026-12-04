@@ -17,7 +17,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (loading || !user) return <div className="p-10 text-slate-400">Loading…</div>;
 
   return (
-    <div className="flex h-screen">
+    <div className="flex h-screen supports-[height:100dvh]:h-dvh">
       <Sidebar open={open} onClose={() => setOpen(false)} />
       <div className="relative flex min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 lg:hidden print:hidden">

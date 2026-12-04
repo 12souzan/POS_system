@@ -6,6 +6,7 @@ import { Icon } from '@/components/icons';
 import { RichView } from '@/components/RichText';
 import { ErrorText } from '@/components/ui';
 import { api, fdate, imgUrl, money } from '@/lib/api';
+import ResponsiveTable from '@/components/ResponsiveTable';
 
 /** Product card + who bought it and at which price (log by customer). The main price is only changed in the product form. */
 export default function ProductDetail() {
@@ -31,8 +32,8 @@ export default function ProductDetail() {
     <div className="mx-auto max-w-4xl space-y-4">
       <button className="btn-ghost" onClick={() => router.push('/products')}><Icon name="back" className="h-4 w-4" /> Products</button>
 
-      <div className="card flex flex-col gap-5 p-6 sm:flex-row">
-        <div className="flex h-40 w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-slate-300">
+      <div className="card flex flex-col gap-5 p-4 sm:flex-row sm:p-6">
+        <div className="flex h-48 w-full shrink-0 sm:h-40 sm:w-40 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-slate-300">
           {p.image
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={imgUrl(p.image)} alt={p.name} className="h-full w-full object-cover" />
@@ -43,7 +44,7 @@ export default function ProductDetail() {
             <h1 className="text-xl font-semibold">{p.name}</h1>
             <div className="text-sm text-slate-500">{p.code} · {[p.category?.name, p.brand?.title].filter(Boolean).join(' · ')}</div>
           </div>
-          <div className="grid grid-cols-3 gap-3 text-sm">
+          <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
             <div className="rounded-lg bg-slate-50 p-3"><div className="text-xs text-slate-500">Cost / {p.unit?.unitCode}</div><div className="font-semibold">{money(p.cost)}</div></div>
             <div className="rounded-lg bg-brand-50 p-3"><div className="text-xs text-slate-500">Main price / {p.unit?.unitCode}</div><div className="font-semibold text-brand-700">{money(p.price)}</div></div>
             <div className="rounded-lg bg-slate-50 p-3"><div className="text-xs text-slate-500">In stock</div><div className="font-semibold">{p.qty} {p.unit?.unitCode}</div></div>
@@ -52,24 +53,24 @@ export default function ProductDetail() {
         </div>
       </div>
 
-      <div className="card p-6">
+      <div className="card p-4 sm:p-6">
         <h2 className="mb-1 font-semibold">Customers and the price they paid</h2>
         <p className="mb-4 text-sm text-slate-500">The last price each customer paid is offered automatically next time you sell them this product (you can still change it in the POS).</p>
-        <table className="w-full text-sm">
-          <thead><tr><th className="th">Customer</th><th className="th text-right">Last price / {p.unit?.unitCode}</th><th className="th text-right">vs main price</th><th className="th text-right">Times bought</th><th className="th">Last sold</th></tr></thead>
-          <tbody className="divide-y divide-slate-100">
-            {byCustomer.map((r) => (
-              <tr key={r.customerId ?? 'walk'}>
-                <td className="td">{r.customerId ? <Link className="text-brand-600 hover:underline" href={`/customers/${r.customerId}/prices`}>{r.customer}</Link> : r.customer}</td>
-                <td className="td text-right font-semibold">{money(r.price)}</td>
-                <td className={`td text-right ${r.price > p.price ? 'text-emerald-600' : r.price < p.price ? 'text-orange-600' : 'text-slate-400'}`}>{r.price === p.price ? '—' : `${r.price > p.price ? '+' : ''}${money(r.price - p.price)}`}</td>
-                <td className="td text-right">{r.times}</td>
-                <td className="td"><Link className="text-brand-600 hover:underline" href={`/sales/${r.saleId}`}>{r.invoice}</Link> · {fdate(r.date)}</td>
-              </tr>
-            ))}
-            {!byCustomer.length && <tr><td colSpan={5} className="td py-6 text-center text-slate-400">Not sold yet</td></tr>}
-          </tbody>
-        </table>
+        <ResponsiveTable
+          rows={byCustomer}
+          rowKey={(r) => r.customerId ?? 'walk'}
+          wrapClassName=""
+          headClassName=""
+          empty="Not sold yet"
+          columns={[
+            { key: 'customer', header: 'Customer', cell: (r) => (r.customerId ? <Link className="text-brand-600 hover:underline" href={`/customers/${r.customerId}/prices`}>{r.customer}</Link> : r.customer) },
+            { key: 'price', header: `Last price / ${p.unit?.unitCode ?? 'unit'}`, align: 'right', card: 'badge', className: 'font-semibold', cell: (r) => <span className="font-semibold">{money(r.price)}</span> },
+            { key: 'vs', header: 'vs main price', align: 'right',
+              cell: (r) => <span className={r.price > p.price ? 'text-emerald-600' : r.price < p.price ? 'text-orange-600' : 'text-slate-400'}>{r.price === p.price ? '—' : `${r.price > p.price ? '+' : ''}${money(r.price - p.price)}`}</span> },
+            { key: 'times', header: 'Times bought', align: 'right', cell: (r) => r.times },
+            { key: 'last', header: 'Last sold', card: 'full', cell: (r) => <><Link className="text-brand-600 hover:underline" href={`/sales/${r.saleId}`}>{r.invoice}</Link> · {fdate(r.date)}</> },
+          ]}
+        />
       </div>
     </div>
   );

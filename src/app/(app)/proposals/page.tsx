@@ -6,6 +6,7 @@ import { Icon } from '@/components/icons';
 import { ErrorText, Pager } from '@/components/ui';
 import { api, money } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import ResponsiveTable from '@/components/ResponsiveTable';
 
 const LIMIT = 15;
 export default function Proposals() {
@@ -22,32 +23,34 @@ export default function Proposals() {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Proposals</h1>
-        <div className="flex gap-2">
-          <input className="input !w-56" placeholder="Search…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <input type="search" className="input min-w-0 flex-1 sm:!w-56 sm:flex-none" placeholder="Search…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
           {can('proposals-add') && <Link href="/proposals/new" className="btn-primary"><Icon name="plus" className="h-4 w-4" /> New proposal</Link>}
         </div>
       </div>
       <ErrorText msg={error} />
-      <div className="card overflow-x-auto">
-        <table className="w-full">
-          <thead className="border-b border-slate-200 bg-slate-50"><tr>{['Date', 'Title', 'Customer / project', 'Lines', 'Total', ''].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
-          <tbody className="divide-y divide-slate-100">
-            {rows.map((p) => (
-              <tr key={p.id} className="hover:bg-slate-50">
-                <td className="td">{p.date ?? ''}</td><td className="td font-medium">{p.title}</td><td className="td">{p.customerName}</td>
-                <td className="td">{p.items?.length ?? 0}</td><td className="td font-semibold">${Number(p.total).toLocaleString()}</td>
-                <td className="td"><div className="flex justify-end gap-0.5">
-                  <IconBtn icon="printer" label="Open / print" tone="brand" href={`/proposals/${p.id}`} />
-                  {can('proposals-edit') && <IconBtn icon="pencil" label="Edit" href={`/proposals/${p.id}/edit`} />}
-                  {can('proposals-delete') && <IconBtn icon="trash" label="Delete" tone="red" onClick={() => confirm('Delete this proposal?') && api(`/proposals/${p.id}`, { method: 'DELETE' }).then(load)} />}
-                </div></td>
-              </tr>
-            ))}
-            {!rows.length && <tr><td colSpan={6} className="td py-10 text-center text-slate-400">No proposals yet — create the first one</td></tr>}
-          </tbody>
-        </table>
-        <Pager page={page} total={total} limit={LIMIT} onChange={setPage} />
-      </div>
+      <ResponsiveTable
+        rows={rows}
+        rowKey={(p) => p.id}
+        tableClassName="w-full"
+        rowClassName={() => 'hover:bg-slate-50'}
+        empty="No proposals yet — create the first one"
+        columns={[
+          { key: 'date', header: 'Date', card: 'subtitle', cell: (p) => p.date ?? '' },
+          { key: 'title', header: 'Title', card: 'title', className: 'font-medium', cell: (p) => p.title },
+          { key: 'customer', header: 'Customer / project', card: 'full', cell: (p) => p.customerName || '—' },
+          { key: 'lines', header: 'Lines', cell: (p) => p.items?.length ?? 0 },
+          { key: 'total', header: 'Total', card: 'badge', className: 'font-semibold', cell: (p) => <span className="font-semibold">${Number(p.total).toLocaleString()}</span> },
+        ]}
+        actions={(p) => (
+          <>
+            <IconBtn icon="printer" label="Open / print" tone="brand" href={`/proposals/${p.id}`} />
+            {can('proposals-edit') && <IconBtn icon="pencil" label="Edit" href={`/proposals/${p.id}/edit`} />}
+            {can('proposals-delete') && <IconBtn icon="trash" label="Delete" tone="red" onClick={() => confirm('Delete this proposal?') && api(`/proposals/${p.id}`, { method: 'DELETE' }).then(load)} />}
+          </>
+        )}
+        after={<Pager page={page} total={total} limit={LIMIT} onChange={setPage} />}
+      />
     </div>
   );
 }
