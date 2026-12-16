@@ -92,7 +92,7 @@ export default function POS() {
   };
 
   return (
-    <div className="grid gap-4 pb-24 lg:h-full lg:grid-cols-[1fr_420px] lg:pb-0">
+    <div className="grid gap-4 pb-24 lg:h-[calc(100dvh-3rem)] lg:grid-cols-[1fr_420px] lg:grid-rows-[minmax(0,1fr)] lg:pb-0">
       <div className={`flex min-h-0 flex-col ${view === 'cart' ? 'max-lg:hidden' : ''}`}>
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <div className="relative w-full sm:w-72">
