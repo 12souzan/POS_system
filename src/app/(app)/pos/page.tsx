@@ -104,7 +104,7 @@ export default function POS() {
             {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
-        <div className="grid grid-cols-2 content-start gap-3 sm:grid-cols-3 lg:flex-1 lg:overflow-y-auto xl:grid-cols-4">
+        <div className="grid auto-rows-max grid-cols-2 content-start gap-3 sm:grid-cols-3 lg:flex-1 lg:overflow-y-auto xl:grid-cols-4">
           {products.map((p) => {
             const sp = special.get(p.id);
             const n = inCart.get(p.id);
